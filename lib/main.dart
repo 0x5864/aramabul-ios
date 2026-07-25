@@ -29,7 +29,7 @@ const String kGoogleServerClientId =
     '849707147159-94nfr5dv3ic23d3t80qfdvfhoq9gd4mv.apps.googleusercontent.com';
 
 const String kAppVersion = '1.2.6';
-const String kAppBuildNumber = '58';
+const String kAppBuildNumber = '59';
 const String kAppWebCacheVersion = '20260725-ios-native-auth-v2';
 
 const Color kAppBackgroundColor = Colors.white;
