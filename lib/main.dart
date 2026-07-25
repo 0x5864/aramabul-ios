@@ -28,9 +28,9 @@ const String kGoogleIosClientId =
 const String kGoogleServerClientId =
     '849707147159-94nfr5dv3ic23d3t80qfdvfhoq9gd4mv.apps.googleusercontent.com';
 
-const String kAppVersion = '1.2.5';
-const String kAppBuildNumber = '57';
-const String kAppWebCacheVersion = '20260701-ios-native-nav-v1';
+const String kAppVersion = '1.2.6';
+const String kAppBuildNumber = '58';
+const String kAppWebCacheVersion = '20260725-ios-native-auth-v2';
 
 const Color kAppBackgroundColor = Colors.white;
 const Color kAppProgressColor = Color(0xFFE30A17);
@@ -90,6 +90,9 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
   bool _isPageTransitioning = false;
   bool _isOffline = false;
   bool _googleInitialized = false;
+  Future<void>? _googleInitialization;
+  bool _socialSignInInProgress = false;
+  String? _activeSocialProvider;
   Timer? _loadingWatchdog;
   Timer? _nearbyLocationFallback;
   int _lastLoggedProgressBucket = -1;
@@ -180,7 +183,11 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
 
     _setupJsBridge();
     _startConnectivityWatch();
-    unawaited(_initGoogleSignIn());
+    unawaited(
+      _initGoogleSignIn().catchError((Object error) {
+        debugPrint('[GoogleSignIn] Warm-up failed: $error');
+      }),
+    );
     unawaited(_bootstrapInitialPage());
   }
 
@@ -197,8 +204,12 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
     }
   }
 
-  Future<void> _initGoogleSignIn() async {
-    if (_googleInitialized) return;
+  Future<void> _initGoogleSignIn() {
+    if (_googleInitialized) return Future<void>.value();
+    return _googleInitialization ??= _initializeGoogleSignIn();
+  }
+
+  Future<void> _initializeGoogleSignIn() async {
     try {
       await GoogleSignIn.instance.initialize(
         clientId: kGoogleIosClientId,
@@ -206,7 +217,9 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
       );
       _googleInitialized = true;
     } catch (error) {
+      _googleInitialization = null;
       debugPrint('[GoogleSignIn] Init failed: $error');
+      rethrow;
     }
   }
 
@@ -598,10 +611,10 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
           );
           break;
         case 'google_signin':
-          _handleGoogleSignInFromWebView();
+          unawaited(_handleGoogleSignInFromWebView());
           break;
         case 'apple_signin':
-          _handleAppleSignInFromWebView();
+          unawaited(_handleAppleSignInFromWebView());
           break;
         case 'login_success':
           final loginName = data['name'] as String? ?? '';
@@ -769,13 +782,13 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
   }
 
   Future<void> _handleGoogleSignInFromWebView() async {
-    await _setSocialButtonState(
-      provider: 'google',
-      loading: true,
-      message: 'Google hesabınıza yönlendiriliyorsunuz...',
-    );
-
+    if (!_beginSocialSignIn('google')) return;
     try {
+      await _setSocialButtonState(
+        provider: 'google',
+        loading: true,
+        message: 'Google hesabınıza yönlendiriliyorsunuz...',
+      );
       await _initGoogleSignIn();
       final account = await GoogleSignIn.instance.authenticate();
       final idToken = account.authentication.idToken ?? '';
@@ -804,17 +817,19 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
         loading: false,
         error: 'Google ile giriş başarısız.',
       );
+    } finally {
+      _finishSocialSignIn('google');
     }
   }
 
   Future<void> _handleAppleSignInFromWebView() async {
-    await _setSocialButtonState(
-      provider: 'apple',
-      loading: true,
-      message: 'Apple hesabınıza yönlendiriliyorsunuz...',
-    );
-
+    if (!_beginSocialSignIn('apple')) return;
     try {
+      await _setSocialButtonState(
+        provider: 'apple',
+        loading: true,
+        message: 'Apple hesabınıza yönlendiriliyorsunuz...',
+      );
       final credential = await SignInWithApple.getAppleIDCredential(
         scopes: const [
           AppleIDAuthorizationScopes.email,
@@ -877,7 +892,28 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
         loading: false,
         error: 'Apple ile giriş başarısız.',
       );
+    } finally {
+      _finishSocialSignIn('apple');
     }
+  }
+
+  bool _beginSocialSignIn(String provider) {
+    if (_socialSignInInProgress) {
+      debugPrint(
+        '[SocialSignIn] Ignored duplicate $provider request; '
+        '$_activeSocialProvider is already active.',
+      );
+      return false;
+    }
+    _socialSignInInProgress = true;
+    _activeSocialProvider = provider;
+    return true;
+  }
+
+  void _finishSocialSignIn(String provider) {
+    if (_activeSocialProvider != provider) return;
+    _socialSignInInProgress = false;
+    _activeSocialProvider = null;
   }
 
   Future<void> _setSocialButtonState({
@@ -970,10 +1006,11 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
 
               function handleSocial(event) {
                 var target = event.target && event.target.closest
-                  ? event.target.closest('[data-native-social-provider], #customGoogleSignInBtn, #customAppleSignInBtn, #accountGoogleSignInBtn, #appGoogleSignInBtn, #appAppleSignInBtn')
+                  ? event.target.closest('[data-native-social-provider], [data-profile-auth-google-fallback], #customGoogleSignInBtn, #customAppleSignInBtn, #accountGoogleSignInBtn, #appGoogleSignInBtn, #appAppleSignInBtn')
                   : null;
                 if (!target) return;
                 var provider = String(target.getAttribute('data-native-social-provider') || '').toLowerCase();
+                if (!provider && target.hasAttribute('data-profile-auth-google-fallback')) provider = 'google';
                 if (!provider && /google/i.test(target.id || '')) provider = 'google';
                 if (!provider && /apple/i.test(target.id || '')) provider = 'apple';
                 if (provider !== 'google' && provider !== 'apple') return;
@@ -1004,15 +1041,19 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
                 post('logout');
               }
 
-              ['pointerdown', 'touchstart', 'click'].forEach(function(type) {
-                window.addEventListener(type, handleSocial, true);
-                document.addEventListener(type, handleLogout, true);
-              });
+              window.addEventListener('click', handleSocial, true);
+              document.addEventListener('click', handleLogout, true);
 
               function revealNativeButtons() {
-                document.querySelectorAll('[data-native-social-provider="apple"], #customAppleSignInBtn, #appAppleSignInBtn').forEach(function(button) {
+                document.querySelectorAll('[data-native-social-provider], [data-profile-auth-google-fallback], #customGoogleSignInBtn, #customAppleSignInBtn, #accountGoogleSignInBtn, #appGoogleSignInBtn, #appAppleSignInBtn').forEach(function(button) {
                   button.hidden = false;
                   button.style.display = '';
+                });
+                document.querySelectorAll('.gsi-button-container').forEach(function(container) {
+                  container.remove();
+                });
+                document.querySelectorAll('[data-profile-auth-google-slot]').forEach(function(slot) {
+                  slot.style.display = 'none';
                 });
               }
 
