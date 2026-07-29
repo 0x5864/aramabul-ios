@@ -28,7 +28,7 @@ const String kGoogleIosClientId =
 const String kGoogleServerClientId =
     '849707147159-94nfr5dv3ic23d3t80qfdvfhoq9gd4mv.apps.googleusercontent.com';
 
-const String kAppVersion = '1.2.8';
+const String kAppVersion = '1.2.9';
 const String kAppBuildNumber = '62';
 const String kAppWebCacheVersion = '20260728-native-nav-v4';
 
@@ -1631,7 +1631,7 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
               NavigationDestination(
                 icon: Icon(Icons.menu_book_outlined),
                 selectedIcon: Icon(Icons.menu_book),
-                label: 'Rehber',
+                label: 'Seçkiler',
               ),
               NavigationDestination(
                 icon: Icon(Icons.person_outline),
