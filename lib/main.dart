@@ -26,11 +26,14 @@ const String kDeepLinkHostWww = 'www.aramabul.com';
 const String kGoogleIosClientId =
     '849707147159-r27vvc6qoqsu66r8gh6mkc2d56b4ls1u.apps.googleusercontent.com';
 const String kGoogleServerClientId =
-    '849707147159-94nfr5dv3ic23d3t80qfdvfhoq9gd4mv.apps.googleusercontent.com';
+    '849707147159-94nfppfamm7p9qs7ipef6v62hink6776.apps.googleusercontent.com';
 
-const String kAppVersion = '1.2.9';
-const String kAppBuildNumber = '62';
-const String kAppWebCacheVersion = '20260728-native-nav-v4';
+const String kAppVersion = '1.2.10';
+const String kAppBuildNumber = '64';
+const String kAppWebCacheVersion = '20260731-ios-native-auth-v5';
+const String kInitialPathOverride = String.fromEnvironment(
+  'ARAMABUL_INITIAL_PATH',
+);
 
 const Color kAppBackgroundColor = Colors.white;
 const Color kAppProgressColor = Color(0xFFE30A17);
@@ -65,7 +68,7 @@ class AramaBulApp extends StatelessWidget {
           ThemeData.dark().textTheme,
         ),
       ),
-      home: const HomeWebViewPage(),
+      home: const HomeWebViewPage(initialPath: kInitialPathOverride),
     );
   }
 }
@@ -810,6 +813,12 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
         message: 'Google hesabınıza yönlendiriliyorsunuz...',
       );
       await _initGoogleSignIn();
+      if (!GoogleSignIn.instance.supportsAuthenticate()) {
+        throw const GoogleSignInException(
+          code: GoogleSignInExceptionCode.uiUnavailable,
+          description: 'Bu cihaz Google kimlik doğrulama ekranını açamıyor.',
+        );
+      }
       final account = await GoogleSignIn.instance.authenticate();
       final idToken = account.authentication.idToken ?? '';
       if (idToken.isEmpty) {
@@ -830,12 +839,31 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
         name: session['name'] ?? name,
         email: session['email'] ?? email,
       );
-    } catch (e) {
-      debugPrint('[GoogleSignIn] Error: $e');
+    } on GoogleSignInException catch (error) {
+      debugPrint(
+        '[GoogleSignIn] Error code=${error.code} '
+        'description=${error.description} details=${error.details}',
+      );
+      if (error.code == GoogleSignInExceptionCode.canceled) {
+        await _setSocialButtonState(provider: 'google', loading: false);
+        return;
+      }
       await _setSocialButtonState(
         provider: 'google',
         loading: false,
-        error: 'Google ile giriş başarısız.',
+        error:
+            error.code == GoogleSignInExceptionCode.clientConfigurationError ||
+                error.code ==
+                    GoogleSignInExceptionCode.providerConfigurationError
+            ? 'Google giriş yapılandırması doğrulanamadı.'
+            : 'Google ile giriş başlatılamadı.',
+      );
+    } catch (error) {
+      debugPrint('[GoogleSignIn] Error: $error');
+      await _setSocialButtonState(
+        provider: 'google',
+        loading: false,
+        error: 'Google ile giriş tamamlanamadı.',
       );
     } finally {
       _finishSocialSignIn('google');
@@ -1065,9 +1093,22 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
               document.addEventListener('click', handleLogout, true);
 
               function revealNativeButtons() {
+                document.querySelectorAll('.aramabul-inline-auth-social').forEach(function(container) {
+                  if (container.querySelector('[data-native-social-provider="apple"]')) return;
+                  var button = document.createElement('button');
+                  button.type = 'button';
+                  button.className = 'aramabul-inline-auth-google-fallback aramabul-inline-auth-apple';
+                  button.setAttribute('data-native-social-provider', 'apple');
+                  button.setAttribute('aria-label', 'Apple ile Giriş Yap');
+                  button.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M17.1 12.5c0-2.5 2.1-3.7 2.2-3.8-1.2-1.7-3-1.9-3.7-1.9-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.5-1.8 3.1-.5 7.8 1.3 10.3.9 1.3 1.9 2.7 3.3 2.6 1.3-.1 1.8-.8 3.4-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.2-2.6 1-1.5 1.4-2.9 1.5-3-.1 0-3.2-1.2-3.2-4.1ZM14.6 5.2c.7-.9 1.2-2.1 1.1-3.2-1.1 0-2.4.7-3.2 1.6-.7.8-1.3 2-1.1 3.1 1.2.1 2.4-.6 3.2-1.5Z"></path></svg><span>Apple ile Giriş Yap</span>';
+                  container.appendChild(button);
+                });
                 document.querySelectorAll('[data-native-social-provider], [data-profile-auth-google-fallback], #customGoogleSignInBtn, #customAppleSignInBtn, #accountGoogleSignInBtn, #appGoogleSignInBtn, #appAppleSignInBtn').forEach(function(button) {
                   button.hidden = false;
-                  button.style.display = '';
+                  button.removeAttribute('hidden');
+                  button.removeAttribute('disabled');
+                  button.style.setProperty('display', 'flex', 'important');
+                  button.style.setProperty('visibility', 'visible', 'important');
                 });
                 document.querySelectorAll('.gsi-button-container').forEach(function(container) {
                   container.remove();
@@ -1390,6 +1431,15 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
           }
 
           style.textContent = `
+            .aramabul-inline-auth-apple {
+              display: flex !important;
+              align-items: center !important;
+              justify-content: center !important;
+              gap: 0.65rem !important;
+              margin-top: 0.55rem !important;
+              color: #162123 !important;
+            }
+
             .mobile-bottom-nav {
               display: none !important;
               visibility: hidden !important;
