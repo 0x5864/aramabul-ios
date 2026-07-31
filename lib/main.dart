@@ -304,7 +304,10 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
     if (_showNativeFavorites) return 1;
     if (_currentPath.endsWith('/favorites.html')) return 1;
     if (_currentPath.endsWith('/yeme-icme.html') && _isNearbyPage) return 2;
-    if (_currentPath.endsWith('/rehber.html')) return 3;
+    if (_currentPath.endsWith('/yeme-icme-seckileri') ||
+        _currentPath.endsWith('/yeme-icme-seckileri.html')) {
+      return 3;
+    }
     if (_currentPath.endsWith('/profile.html') ||
         _currentPath.contains('-settings.html')) {
       return 4;
@@ -329,7 +332,7 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
       case 3:
         _nearbyLocationFallback?.cancel();
         setState(() => _showNativeFavorites = false);
-        await _loadLivePage('/rehber.html');
+        await _loadLivePage('/yeme-icme-seckileri');
         break;
       case 4:
         _nearbyLocationFallback?.cancel();
