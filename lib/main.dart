@@ -28,7 +28,7 @@ const String kGoogleIosClientId =
 const String kGoogleServerClientId =
     '849707147159-94nfppfamm7p9qs7ipef6v62hink6776.apps.googleusercontent.com';
 
-const String kAppVersion = '1.2.10';
+const String kAppVersion = '1.2.11';
 const String kAppBuildNumber = '64';
 const String kAppWebCacheVersion = '20260731-ios-native-auth-v5';
 const String kInitialPathOverride = String.fromEnvironment(
