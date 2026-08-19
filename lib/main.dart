@@ -29,8 +29,8 @@ const String kGoogleServerClientId =
     '849707147159-94nfppfamm7p9qs7ipef6v62hink6776.apps.googleusercontent.com';
 
 const String kAppVersion = '1.2.11';
-const String kAppBuildNumber = '64';
-const String kAppWebCacheVersion = '20260731-ios-native-auth-v5';
+const String kAppBuildNumber = '65';
+const String kAppWebCacheVersion = '20260819-mobile-istanbul-v1';
 const String kInitialPathOverride = String.fromEnvironment(
   'ARAMABUL_INITIAL_PATH',
 );

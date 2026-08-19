@@ -36,7 +36,7 @@ rm -rf "$EXPORT_PATH"
 xcodebuild -exportArchive \
   -archivePath "$ARCHIVE_PATH" \
   -exportPath "$EXPORT_PATH" \
-  -exportOptionsPlist ios/ExportOptions.plist
+  -exportOptionsPlist ExportOptions.plist
 
 unzip -q "$IPA_PATH" -d "$CHECK_DIR"
 APP_DIR="$CHECK_DIR/Payload/Runner.app"
