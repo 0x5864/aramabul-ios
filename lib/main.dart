@@ -28,8 +28,8 @@ const String kGoogleIosClientId =
 const String kGoogleServerClientId =
     '849707147159-94nfppfamm7p9qs7ipef6v62hink6776.apps.googleusercontent.com';
 
-const String kAppVersion = '1.2.12';
-const String kAppBuildNumber = '66';
+const String kAppVersion = '1.2.13';
+const String kAppBuildNumber = '67';
 const String kAppWebCacheVersion = '20260823-google-signin-v1';
 const String kInitialPathOverride = String.fromEnvironment(
   'ARAMABUL_INITIAL_PATH',
@@ -714,6 +714,7 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
     required String name,
     required String providerId,
     required String idToken,
+    String state = '',
   }) async {
     final client = HttpClient();
     try {
@@ -722,6 +723,8 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
       );
       request.headers.set('Content-Type', 'application/json');
       request.headers.set('Accept', 'application/json');
+      request.headers.set('X-AramaBul-App-Platform', 'ios');
+      request.headers.set('X-AramaBul-App-Build', kAppBuildNumber);
       request.write(
         jsonEncode({
           'provider': provider,
@@ -729,6 +732,7 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
           'name': name,
           'providerId': providerId,
           'idToken': idToken,
+          if (state.isNotEmpty) 'state': state,
         }),
       );
       final response = await request.close();
@@ -746,6 +750,39 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
         'name': (user['displayName'] as String? ?? name).trim(),
         'email': (user['email'] as String? ?? email).trim(),
       };
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<Map<String, String>> _requestAppleNativeState() async {
+    final client = HttpClient();
+    try {
+      final request = await client.postUrl(
+        Uri.parse('$kLiveUrl/api/auth/apple-native-start'),
+      );
+      request.headers.set('Content-Type', 'application/json');
+      request.headers.set('Accept', 'application/json');
+      request.headers.set('X-AramaBul-App-Platform', 'ios');
+      request.headers.set('X-AramaBul-App-Build', kAppBuildNumber);
+      request.write('{}');
+      final response = await request.close();
+      final body = await response.transform(utf8.decoder).join();
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HttpException(
+          'Apple state request failed: ${response.statusCode}',
+        );
+      }
+      final payload = jsonDecode(body) as Map<String, dynamic>;
+      final state = (payload['state'] ?? '').toString().trim();
+      final nonce = (payload['nonce'] ?? '').toString().trim();
+      if (payload['ok'] != true ||
+          !state.startsWith('aramabul_ios_v1_') ||
+          state.length < 32 ||
+          nonce.length < 32) {
+        throw const FormatException('Apple giriş oturumu alınamadı.');
+      }
+      return {'state': state, 'nonce': nonce};
     } finally {
       client.close();
     }
@@ -878,12 +915,21 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
         loading: true,
         message: 'Apple hesabınıza yönlendiriliyorsunuz...',
       );
+      final appleStart = await _requestAppleNativeState();
+      final state = appleStart['state'] ?? '';
+      final nonce = appleStart['nonce'] ?? '';
       final credential = await SignInWithApple.getAppleIDCredential(
         scopes: const [
           AppleIDAuthorizationScopes.email,
           AppleIDAuthorizationScopes.fullName,
         ],
+        nonce: nonce,
+        state: state,
       );
+      final returnedState = credential.state?.trim() ?? '';
+      if (returnedState.isNotEmpty && returnedState != state) {
+        throw const FormatException('Apple giriş durumu eşleşmedi.');
+      }
       final providerId = credential.userIdentifier?.trim() ?? '';
       final idToken = credential.identityToken?.trim() ?? '';
       if (providerId.isEmpty) {
@@ -915,6 +961,7 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
         name: name,
         providerId: providerId,
         idToken: idToken,
+        state: state,
       );
       final sessionName = session['name'] ?? name;
       final sessionEmail = session['email'] ?? email;
