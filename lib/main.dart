@@ -28,9 +28,12 @@ const String kGoogleIosClientId =
 const String kGoogleServerClientId =
     '849707147159-94nfppfamm7p9qs7ipef6v62hink6776.apps.googleusercontent.com';
 
-const String kAppVersion = '1.2.13';
-const String kAppBuildNumber = '67';
-const String kAppWebCacheVersion = '20260823-google-signin-v1';
+const String kAppVersion = '1.2.14';
+const String kAppBuildNumber = '68';
+const String kAppWebCacheVersion = '20260829-selections-summary-v1';
+const String kSelectionsPath = '/yeme-icme-seckileri';
+const String kSelectionsScrollStorageKey =
+    'aramabul_yeme_icme_selections_scroll_y';
 const String kInitialPathOverride = String.fromEnvironment(
   'ARAMABUL_INITIAL_PATH',
 );
@@ -43,6 +46,12 @@ const String _kAuthSessionKey = 'aramabul.auth.session.v1';
 const String _kAuthUsersKey = 'aramabul.auth.users.v1';
 const String _kLegacyAuthNameKey = 'auth_user_name';
 const String _kLegacyAuthEmailKey = 'auth_user_email';
+
+@visibleForTesting
+bool isSelectionsPath(String path) {
+  return path.endsWith(kSelectionsPath) ||
+      path.endsWith('$kSelectionsPath.html');
+}
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -103,6 +112,7 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
   String _currentPath = '/';
   bool _isNearbyPage = false;
   bool _showNativeFavorites = false;
+  bool _showSelectionsSummaryOnNextLoad = false;
 
   @override
   void initState() {
@@ -137,11 +147,17 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
             });
             _startLoadingWatchdog('page started');
           },
-          onPageFinished: (_) {
+          onPageFinished: (url) {
             if (!mounted) return;
             _loadingWatchdog?.cancel();
             _injectAppBridge();
             _injectAppVisualOverrides();
+            final finishedPath = _pathFromUrl(url);
+            if (_showSelectionsSummaryOnNextLoad &&
+                isSelectionsPath(finishedPath)) {
+              _showSelectionsSummaryOnNextLoad = false;
+              unawaited(_revealSelectionsSummaryAtTop());
+            }
             _controller.currentUrl().then((currentUrl) {
               debugPrint('[HomeWebView] page finished: $currentUrl');
               final nextPath = _pathFromUrl(currentUrl);
@@ -307,8 +323,7 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
     if (_showNativeFavorites) return 1;
     if (_currentPath.endsWith('/favorites.html')) return 1;
     if (_currentPath.endsWith('/yeme-icme.html') && _isNearbyPage) return 2;
-    if (_currentPath.endsWith('/yeme-icme-seckileri') ||
-        _currentPath.endsWith('/yeme-icme-seckileri.html')) {
+    if (isSelectionsPath(_currentPath)) {
       return 3;
     }
     if (_currentPath.endsWith('/profile.html') ||
@@ -333,15 +348,58 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
         await _openNearbyNeighborhoodPage();
         break;
       case 3:
-        _nearbyLocationFallback?.cancel();
-        setState(() => _showNativeFavorites = false);
-        await _loadLivePage('/yeme-icme-seckileri');
+        await _openSelectionsPage();
         break;
       case 4:
         _nearbyLocationFallback?.cancel();
         setState(() => _showNativeFavorites = false);
         await _loadLivePage('/profile.html?action=profile');
         break;
+    }
+  }
+
+  Future<void> _openSelectionsPage() async {
+    _nearbyLocationFallback?.cancel();
+    setState(() => _showNativeFavorites = false);
+    _showSelectionsSummaryOnNextLoad = true;
+    try {
+      await _controller.runJavaScript(
+        'try { sessionStorage.removeItem(${jsonEncode(kSelectionsScrollStorageKey)}); } catch (error) {}',
+      );
+    } catch (error) {
+      debugPrint('[HomeWebView] selections scroll reset skipped: $error');
+    }
+    await _loadLivePage(kSelectionsPath);
+  }
+
+  Future<void> _revealSelectionsSummaryAtTop() async {
+    try {
+      await _controller.runJavaScript(r'''
+        (function () {
+          try {
+            sessionStorage.removeItem('aramabul_yeme_icme_selections_scroll_y');
+          } catch (error) {}
+          var panel = document.querySelector('.yeme-icme-selections-panel');
+          var title = document.getElementById('yemeIcmeSelectionsTitle');
+          var districts = document.querySelector('.yeme-icme-selections-districts');
+          [panel, title, districts].forEach(function (element) {
+            if (!element) return;
+            element.hidden = false;
+            element.removeAttribute('hidden');
+            element.style.setProperty('visibility', 'visible', 'important');
+            element.style.setProperty('opacity', '1', 'important');
+          });
+          if (panel) panel.style.setProperty('display', 'block', 'important');
+          if (title) title.style.setProperty('display', 'block', 'important');
+          if (districts) districts.style.setProperty('display', 'flex', 'important');
+          if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+          window.requestAnimationFrame(function () {
+            window.scrollTo(0, 0);
+          });
+        })();
+      ''');
+    } catch (error) {
+      debugPrint('[HomeWebView] selections summary reveal failed: $error');
     }
   }
 
@@ -1512,6 +1570,22 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
             .favorites-page-shell .favorites-grid .istanbul-venue-card {
               border: 1px solid #c9ced4 !important;
               border-radius: 8px !important;
+            }
+
+            body.yeme-icme-selections-page .yeme-icme-selections-panel,
+            body.yeme-icme-selections-page #yemeIcmeSelectionsTitle,
+            body.yeme-icme-selections-page .yeme-icme-selections-districts {
+              visibility: visible !important;
+              opacity: 1 !important;
+            }
+
+            body.yeme-icme-selections-page .yeme-icme-selections-panel,
+            body.yeme-icme-selections-page #yemeIcmeSelectionsTitle {
+              display: block !important;
+            }
+
+            body.yeme-icme-selections-page .yeme-icme-selections-districts {
+              display: flex !important;
             }
 
             @media (max-width: 699px) {
