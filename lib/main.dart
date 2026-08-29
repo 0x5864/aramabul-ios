@@ -28,8 +28,8 @@ const String kGoogleIosClientId =
 const String kGoogleServerClientId =
     '849707147159-94nfppfamm7p9qs7ipef6v62hink6776.apps.googleusercontent.com';
 
-const String kAppVersion = '1.2.14';
-const String kAppBuildNumber = '68';
+const String kAppVersion = '1.2.15';
+const String kAppBuildNumber = '69';
 const String kAppWebCacheVersion = '20260829-selections-summary-v1';
 const String kSelectionsPath = '/yeme-icme-seckileri';
 const String kSelectionsScrollStorageKey =
