@@ -2,7 +2,7 @@ name: aramabul_ios
 description: "AramaBul Turkey venue discovery app for iOS."
 publish_to: 'none'
 
-version: 1.2.15+69
+version: 1.2.16+70
 
 environment:
   sdk: ^3.11.5

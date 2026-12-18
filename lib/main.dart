@@ -28,9 +28,9 @@ const String kGoogleIosClientId =
 const String kGoogleServerClientId =
     '849707147159-94nfppfamm7p9qs7ipef6v62hink6776.apps.googleusercontent.com';
 
-const String kAppVersion = '1.2.15';
-const String kAppBuildNumber = '69';
-const String kAppWebCacheVersion = '20260829-selections-summary-v1';
+const String kAppVersion = '1.2.16';
+const String kAppBuildNumber = '70';
+const String kAppWebCacheVersion = '20261218-elegant-footer-02';
 const String kSelectionsPath = '/yeme-icme-seckileri';
 const String kSelectionsScrollStorageKey =
     'aramabul_yeme_icme_selections_scroll_y';
@@ -1756,26 +1756,26 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
         ),
         bottomNavigationBar: NavigationBarTheme(
           data: NavigationBarThemeData(
-            backgroundColor: Colors.white,
+            backgroundColor: const Color(0xFFE0E0E0),
             elevation: 0,
             indicatorColor: Colors.transparent,
-            surfaceTintColor: Colors.white,
+            surfaceTintColor: const Color(0xFFE0E0E0),
             labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>((
               states,
             ) {
               final selected = states.contains(WidgetState.selected);
               return TextStyle(
-                color: selected ? kAppProgressColor : const Color(0xFF5F6469),
-                fontSize: 10.5,
+                color: const Color(0xFF29495C),
+                fontSize: 10,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               );
             }),
             iconTheme: WidgetStateProperty.resolveWith<IconThemeData>((states) {
               return IconThemeData(
                 color: states.contains(WidgetState.selected)
-                    ? kAppProgressColor
+                    ? Colors.white
                     : const Color(0xFF5F6469),
-                size: 26,
+                size: 21,
               );
             }),
           ),
@@ -1786,32 +1786,19 @@ class _HomeWebViewPageState extends State<HomeWebViewPage> {
             onDestinationSelected: (index) {
               unawaited(_openNativeNavIndex(index));
             },
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.search),
-                selectedIcon: Icon(Icons.search),
-                label: 'Keşfet',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.favorite_border),
-                selectedIcon: Icon(Icons.favorite),
-                label: 'Favoriler',
-              ),
-              NavigationDestination(
-                icon: ImageIcon(AssetImage('assets/nearby-nav.png')),
-                selectedIcon: ImageIcon(AssetImage('assets/nearby-nav.png')),
-                label: 'Yakın',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.menu_book_outlined),
-                selectedIcon: Icon(Icons.menu_book),
-                label: 'Seçkiler',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.person_outline),
-                selectedIcon: Icon(Icons.person),
-                label: 'Profil',
-              ),
+            destinations: [
+              for (final item in const [
+                (Icons.search, 'Keşfet'),
+                (Icons.favorite_border, 'Favoriler'),
+                (Icons.my_location, 'Yakın'),
+                (Icons.map_outlined, 'Seçkiler'),
+                (Icons.person_outline, 'Profil'),
+              ])
+                NavigationDestination(
+                  icon: _elegantNavChip(item.$1, false),
+                  selectedIcon: _elegantNavChip(item.$1, true),
+                  label: item.$2,
+                ),
             ],
           ),
         ),
@@ -2166,4 +2153,39 @@ class OfflineView extends StatelessWidget {
       ),
     );
   }
+}
+
+Widget _elegantNavChip(IconData icon, bool selected) {
+  return Container(
+    width: 34,
+    height: 34,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: selected
+            ? const [Color(0xFF367F9F), Color(0xFF124762)]
+            : const [Color(0xFFF0F0F0), Color(0xFFD8D8D8)],
+      ),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0xFFB9B9B9),
+          offset: Offset(3, 4),
+          blurRadius: 7,
+        ),
+        BoxShadow(
+          color: Color(0xFFF7F7F7),
+          offset: Offset(-3, -3),
+          blurRadius: 7,
+        ),
+      ],
+    ),
+    child: Icon(
+      icon,
+      size: 21,
+      color: selected ? Colors.white : const Color(0xFF29495C),
+    ),
+  );
 }
